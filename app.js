@@ -11,6 +11,7 @@ const DEFAULT_HABITS = [
 
 let habits = [];
 let checklist = {};
+let currentLevel = 1;
 
 // Active viewing date context (defaults to current date)
 let activeDate = new Date();
@@ -215,17 +216,18 @@ function renderBoard() {
         checkCell.classList.add('is-today-col');
       }
 
-      // If it is in the future
-      const cellDate = new Date(viewYear, viewMonth, d);
-      if (cellDate > realToday) {
-        checkCell.classList.add('is-future');
+      // Block any date that is not today
+      const isLocked = !isItToday;
+      
+      if (isLocked) {
+        checkCell.classList.add('is-locked-date');
       }
 
       const inputId = `chk-${habit.id}-${dateKey}`;
       
       checkCell.innerHTML = `
         <div class="checkbox-wrapper">
-          <input type="checkbox" id="${inputId}" class="hidden-checkbox" ${isChecked ? 'checked' : ''}>
+          <input type="checkbox" id="${inputId}" class="hidden-checkbox" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled' : ''}>
           <label for="${inputId}" class="custom-checkbox">
             <svg class="checkmark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <polyline points="20 6 9 17 4 12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
@@ -315,6 +317,9 @@ function renderBoard() {
 
   // Refresh general statistics
   updateProgressStats();
+
+  // Refresh RPG Stats
+  updateRPGStats();
 }
 
 // ==========================================
@@ -335,6 +340,14 @@ function highlightColumn(day, isHighlight) {
 // INTERACTIONS & SYSTEM HANDLERS
 // ==========================================
 function toggleCheck(habitId, dateKey, isChecked) {
+  // Prevent modifying habits for any date other than today
+  const todayKey = getDateKey(todayYear, todayMonth, todayDay);
+  if (dateKey !== todayKey) {
+    showToast('You can only modify habits for today!', 'error');
+    renderBoard();
+    return;
+  }
+
   const stateKey = `${habitId}_${dateKey}`;
   if (isChecked) {
     checklist[stateKey] = true;
@@ -343,6 +356,18 @@ function toggleCheck(habitId, dateKey, isChecked) {
   }
   saveState();
   updateProgressStats();
+
+  // Update RPG stats and check for level up
+  const checkedKeys = Object.keys(checklist).filter(key => checklist[key] === true);
+  const totalXp = checkedKeys.length * 10;
+  const newLevel = Math.floor(totalXp / 100) + 1;
+  
+  if (newLevel > currentLevel) {
+    triggerLevelUpCelebration(newLevel);
+  }
+  
+  currentLevel = newLevel;
+  updateRPGStats();
 }
 
 function addHabit(name) {
@@ -435,11 +460,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Load local storage content
   await loadState();
   
+  // Calculate initial level
+  const checkedKeys = Object.keys(checklist).filter(key => checklist[key] === true);
+  const totalXp = checkedKeys.length * 10;
+  currentLevel = Math.floor(totalXp / 100) + 1;
+
   // Main Render
   renderBoard();
   
   // Initial auto scroll to today
   autoScrollToToday();
+
+  // RPG stats update
+  updateRPGStats();
+
+  // Level up close listener
+  const closeBtn = document.getElementById('closeLevelUpBtn');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      const modal = document.getElementById('levelUpModal');
+      if (modal) {
+        modal.classList.remove('is-active');
+      }
+    });
+  }
 
   // Scroll Shadow Observer for the sticky column
   const scrollWrapper = document.getElementById('gridScrollWrapper');
@@ -479,3 +523,158 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 });
+
+// ==========================================
+// RPG SYSTEM LOGIC
+// ==========================================
+const STAT_MAPPING = {
+  'h-1': 'VIT', // Drink water (3L) -> Vitality
+  'h-2': 'CON', // Avoid sugar -> Constitution
+  'h-3': 'WIS', // Reading 1hr -> Wisdom
+  'h-4': 'STR', // Exercise -> Strength
+  'h-5': 'DEX'  // Walking 10k steps -> Dexterity
+};
+
+function getRPGStatForHabit(habit) {
+  if (!habit) return 'RES';
+  
+  if (STAT_MAPPING[habit.id]) {
+    return STAT_MAPPING[habit.id];
+  }
+  
+  const name = habit.name.toLowerCase();
+  if (name.includes('water') || name.includes('drink') || name.includes('sleep') || name.includes('hydrate') || name.includes('meditat')) {
+    return 'VIT';
+  }
+  if (name.includes('sugar') || name.includes('eat') || name.includes('food') || name.includes('diet') || name.includes('fasting')) {
+    return 'CON';
+  }
+  if (name.includes('read') || name.includes('book') || name.includes('learn') || name.includes('study') || name.includes('code') || name.includes('write')) {
+    return 'WIS';
+  }
+  if (name.includes('exercise') || name.includes('workout') || name.includes('gym') || name.includes('lift') || name.includes('stretch') || name.includes('train')) {
+    return 'STR';
+  }
+  if (name.includes('walk') || name.includes('step') || name.includes('run') || name.includes('cycle') || name.includes('cardio')) {
+    return 'DEX';
+  }
+  
+  return 'RES';
+}
+
+function getRankName(level) {
+  if (level >= 30) return 'Grandmaster';
+  if (level >= 20) return 'Legend';
+  if (level >= 15) return 'Paladin';
+  if (level >= 10) return 'Champion';
+  if (level >= 5) return 'Adventurer';
+  return 'Novice';
+}
+
+function updateRPGStats() {
+  const xpText = document.getElementById('xpText');
+  const xpBarFill = document.getElementById('xpBarFill');
+  const lvlBadge = document.getElementById('lvlBadge');
+  const charRank = document.getElementById('charRank');
+
+  const checkedKeys = Object.keys(checklist).filter(key => checklist[key] === true);
+  const totalXp = checkedKeys.length * 10;
+  const level = Math.floor(totalXp / 100) + 1;
+  const xpInCurrentLevel = totalXp % 100;
+  const xpNeededForNextLevel = 100;
+
+  // Update profile header
+  if (xpText) xpText.textContent = `${xpInCurrentLevel} / ${xpNeededForNextLevel} XP`;
+  if (xpBarFill) xpBarFill.style.width = `${(xpInCurrentLevel / xpNeededForNextLevel) * 100}%`;
+  if (lvlBadge) lvlBadge.textContent = `Level ${level}`;
+  if (charRank) charRank.textContent = getRankName(level);
+
+  // Compute stat counts
+  const statCounts = { STR: 0, WIS: 0, VIT: 0, CON: 0, DEX: 0, RES: 0 };
+  checkedKeys.forEach(key => {
+    const parts = key.split('_');
+    const habitId = parts[0];
+    const habit = habits.find(h => h.id === habitId);
+    const stat = habit ? getRPGStatForHabit(habit) : (STAT_MAPPING[habitId] || 'RES');
+    if (statCounts[stat] !== undefined) {
+      statCounts[stat]++;
+    }
+  });
+
+  // Update DOM for each stat
+  Object.keys(statCounts).forEach(stat => {
+    const statValEl = document.getElementById(`stat-${stat}`);
+    const statBarEl = document.getElementById(`bar-${stat}`);
+    
+    if (statValEl) statValEl.textContent = `+${statCounts[stat]}`;
+    if (statBarEl) {
+      // Scale bar to 20 completions per visual fill
+      const percent = Math.min((statCounts[stat] / 20) * 100, 100);
+      statBarEl.style.width = `${percent}%`;
+    }
+  });
+}
+
+function triggerLevelUpCelebration(newLevel) {
+  const modal = document.getElementById('levelUpModal');
+  const levelNum = document.getElementById('newLevelNum');
+  if (modal && levelNum) {
+    levelNum.textContent = newLevel;
+    modal.classList.add('is-active');
+    
+    // Play full-screen confetti
+    const duration = 2.5 * 1000;
+    const end = Date.now() + duration;
+
+    (function frame() {
+      confetti({
+        particleCount: 4,
+        angle: 60,
+        spread: 55,
+        origin: { x: 0 },
+        colors: ['#818cf8', '#c084fc', '#fbbf24']
+      });
+      confetti({
+        particleCount: 4,
+        angle: 120,
+        spread: 55,
+        origin: { x: 1 },
+        colors: ['#818cf8', '#c084fc', '#fbbf24']
+      });
+
+      if (Date.now() < end) {
+        requestAnimationFrame(frame);
+      }
+    }());
+
+    // Play synthesis chime using Web Audio API
+    try {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      
+      const playTone = (freq, startTime, duration) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
+        
+        gain.gain.setValueAtTime(0.08, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+      };
+      
+      const now = audioCtx.currentTime;
+      playTone(261.63, now, 0.15); // C4
+      playTone(329.63, now + 0.1, 0.15); // E4
+      playTone(392.00, now + 0.2, 0.15); // G4
+      playTone(523.25, now + 0.3, 0.45); // C5
+    } catch (e) {
+      console.log('Web Audio Level Up chime was blocked or unsupported.');
+    }
+  }
+}
+

@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- canvas-confetti library for Level Up celebrations -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <!-- Stylesheet -->
   <link rel="stylesheet" href="index.css">
 </head>
@@ -64,6 +66,100 @@
         </div>
       </header>
 
+      <!-- RPG Character Card -->
+      <section class="rpg-card" id="rpgCard">
+        <div class="rpg-profile">
+          <div class="avatar-container">
+            <div class="avatar-glow"></div>
+            <!-- Premium styled game avatar SVG -->
+            <svg class="avatar-svg" viewBox="0 0 100 100" width="60" height="60">
+              <defs>
+                <linearGradient id="avatar-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#818cf8"/>
+                  <stop offset="100%" stop-color="#c084fc"/>
+                </linearGradient>
+              </defs>
+              <circle cx="50" cy="50" r="46" fill="url(#avatar-grad)" />
+              <path d="M50 25C38.95 25 30 33.95 30 45C30 54.24 36.3 62 45 64.3V72H55V64.3C63.7 62 70 54.24 70 45C70 33.95 61.05 25 50 25Z" fill="#ffffff" opacity="0.9" />
+              <path d="M30 80C30 70 40 68 50 68C60 68 70 70 70 80C70 85 65 90 50 90C35 90 30 85 30 80Z" fill="#ffffff" />
+              <circle cx="42" cy="45" r="3" fill="#312e81" />
+              <circle cx="58" cy="45" r="3" fill="#312e81" />
+              <path d="M47 52C47 52 48.5 54 50 54C51.5 54 53 52 53 52" stroke="#312e81" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="profile-info">
+            <div class="character-header">
+              <h2 class="character-name" id="charName">Consistent Hero</h2>
+              <span class="rank-badge" id="charRank">Novice</span>
+            </div>
+            <div class="level-badge" id="lvlBadge">Level 1</div>
+          </div>
+        </div>
+
+        <div class="xp-container">
+          <div class="xp-label-row">
+            <span class="xp-label">EXPERIENCE POINTS</span>
+            <span class="xp-values" id="xpText">0 / 100 XP</span>
+          </div>
+          <div class="xp-bar-outer">
+            <div class="xp-bar-fill" id="xpBarFill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="stats-divider"></div>
+
+        <div class="rpg-stats-grid">
+          <div class="rpg-stat-item" data-stat="STR">
+            <div class="stat-meta">
+              <span class="stat-icon">💪</span>
+              <span class="stat-name">Strength (STR)</span>
+              <span class="stat-val" id="stat-STR">0</span>
+            </div>
+            <div class="stat-bar-outer"><div class="stat-bar-fill fill-STR" id="bar-STR" style="width: 0%"></div></div>
+          </div>
+          <div class="rpg-stat-item" data-stat="WIS">
+            <div class="stat-meta">
+              <span class="stat-icon">📖</span>
+              <span class="stat-name">Wisdom (WIS)</span>
+              <span class="stat-val" id="stat-WIS">0</span>
+            </div>
+            <div class="stat-bar-outer"><div class="stat-bar-fill fill-WIS" id="bar-WIS" style="width: 0%"></div></div>
+          </div>
+          <div class="rpg-stat-item" data-stat="VIT">
+            <div class="stat-meta">
+              <span class="stat-icon">❤️</span>
+              <span class="stat-name">Vitality (VIT)</span>
+              <span class="stat-val" id="stat-VIT">0</span>
+            </div>
+            <div class="stat-bar-outer"><div class="stat-bar-fill fill-VIT" id="bar-VIT" style="width: 0%"></div></div>
+          </div>
+          <div class="rpg-stat-item" data-stat="CON">
+            <div class="stat-meta">
+              <span class="stat-icon">🛡️</span>
+              <span class="stat-name">Constitution (CON)</span>
+              <span class="stat-val" id="stat-CON">0</span>
+            </div>
+            <div class="stat-bar-outer"><div class="stat-bar-fill fill-CON" id="bar-CON" style="width: 0%"></div></div>
+          </div>
+          <div class="rpg-stat-item" data-stat="DEX">
+            <div class="stat-meta">
+              <span class="stat-icon">🏃</span>
+              <span class="stat-name">Dexterity (DEX)</span>
+              <span class="stat-val" id="stat-DEX">0</span>
+            </div>
+            <div class="stat-bar-outer"><div class="stat-bar-fill fill-DEX" id="bar-DEX" style="width: 0%"></div></div>
+          </div>
+          <div class="rpg-stat-item" data-stat="RES">
+            <div class="stat-meta">
+              <span class="stat-icon">✨</span>
+              <span class="stat-name">Resolve (RES)</span>
+              <span class="stat-val" id="stat-RES">0</span>
+            </div>
+            <div class="stat-bar-outer"><div class="stat-bar-fill fill-RES" id="bar-RES" style="width: 0%"></div></div>
+          </div>
+        </div>
+      </section>
+
       <!-- Main Board Card -->
       <main class="board-card">
         <!-- Outer scroll container -->
@@ -76,6 +172,20 @@
 
       <!-- Toast notifications for feedback -->
       <div class="toast-container" id="toastContainer"></div>
+    </div>
+  </div>
+
+  <!-- Level Up Modal -->
+  <div class="level-up-modal-overlay" id="levelUpModal">
+    <div class="level-up-card">
+      <div class="level-up-glow"></div>
+      <div class="crown-icon">👑</div>
+      <h2 class="level-up-title">LEVEL UP!</h2>
+      <p class="level-up-subtitle">Your power grows stronger...</p>
+      <div class="level-up-display">
+        <span class="level-up-num" id="newLevelNum">2</span>
+      </div>
+      <button class="level-up-close-btn" id="closeLevelUpBtn">Continue Quest</button>
     </div>
   </div>
 
